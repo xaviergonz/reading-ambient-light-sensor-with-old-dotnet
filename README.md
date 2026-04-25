@@ -19,7 +19,7 @@ The project keeps the code split into two files:
 - `Program.cs`: console input/output and process lifetime.
 - `AmbientLightSensorReader.cs`: sensor discovery, initial reads, and change events.
 
-`AmbientLightSensorReader.HasAmbientLightSensor()` checks whether Windows reported at least one ambient light sensor before the app attempts to read or subscribe.
+`AmbientLightSensorReader.HasSensor` checks whether Windows reported at least one ambient light sensor before the app attempts to read or subscribe.
 
 ## Packages
 

@@ -14,7 +14,7 @@ namespace AmbientLightConsole
                 using (var exitRequested = new ManualResetEventSlim(false))
                 using (var ambientLight = new AmbientLightSensorReader())
                 {
-                    ConsoleCancelEventHandler cancelHandler = delegate(object sender, ConsoleCancelEventArgs args)
+                    ConsoleCancelEventHandler cancelHandler = delegate(object? sender, ConsoleCancelEventArgs args)
                     {
                         args.Cancel = true;
                         exitRequested.Set();
@@ -24,7 +24,7 @@ namespace AmbientLightConsole
 
                     try
                     {
-                        if (!ambientLight.HasAmbientLightSensor())
+                        if (!ambientLight.HasSensor)
                         {
                             Console.WriteLine("No ambient light sensors detected.");
                             return 1;
@@ -36,9 +36,9 @@ namespace AmbientLightConsole
                             Console.WriteLine(FormatReading("initial", reading));
                         }
 
-                        ambientLight.ReadingChanged += delegate(object sender, AmbientLightReadingChangedEventArgs args)
+                        ambientLight.ReadingChanged += delegate(AmbientLightReading reading)
                         {
-                            Console.WriteLine(FormatReading("changed", args.Reading));
+                            Console.WriteLine(FormatReading("changed", reading));
                         };
 
                         ambientLight.StartListening();

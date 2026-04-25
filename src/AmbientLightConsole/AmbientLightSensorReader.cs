@@ -15,25 +15,66 @@ namespace AmbientLightConsole
             sensors = SensorManager.GetSensorsByTypeId<AmbientLightSensor>();
         }
 
-        public event EventHandler<AmbientLightReadingChangedEventArgs> ReadingChanged;
+        public event Action<AmbientLightReading>? ReadingChanged;
 
         public int SensorCount
         {
-            get { return sensors.Count; }
+            get
+            {
+                ThrowIfDisposed();
+                return sensors.Count;
+            }
         }
 
-        public bool HasAmbientLightSensor()
+        public bool IsListening
+        {
+            get
+            {
+                ThrowIfDisposed();
+                return listening;
+            }
+        }
+
+        public bool HasSensor
+        {
+            get
+            {
+                ThrowIfDisposed();
+                return sensors.Count > 0;
+            }
+        }
+
+        public AmbientLightReading ReadCurrent()
         {
             ThrowIfDisposed();
 
-            return sensors.Count > 0;
+            if (sensors.Count == 0)
+            {
+                throw new InvalidOperationException("No ambient light sensor was found.");
+            }
+
+            return ReadSensor(sensors[0], refresh: true);
+        }
+
+        public bool TryReadCurrent(out AmbientLightReading? reading)
+        {
+            ThrowIfDisposed();
+
+            if (sensors.Count == 0)
+            {
+                reading = null;
+                return false;
+            }
+
+            reading = ReadSensor(sensors[0], refresh: true);
+            return true;
         }
 
         public IReadOnlyList<AmbientLightReading> ReadAll()
         {
             ThrowIfDisposed();
 
-            var readings = new List<AmbientLightReading>();
+            var readings = new List<AmbientLightReading>(sensors.Count);
             foreach (var sensor in sensors)
             {
                 readings.Add(ReadSensor(sensor, refresh: true));
@@ -45,6 +86,11 @@ namespace AmbientLightConsole
         public void StartListening()
         {
             ThrowIfDisposed();
+
+            if (sensors.Count == 0)
+            {
+                throw new InvalidOperationException("No ambient light sensor was found.");
+            }
 
             if (listening)
             {
@@ -60,6 +106,12 @@ namespace AmbientLightConsole
             listening = true;
         }
 
+        public void StopListening()
+        {
+            ThrowIfDisposed();
+            StopListeningCore();
+        }
+
         public void Dispose()
         {
             if (disposed)
@@ -67,30 +119,19 @@ namespace AmbientLightConsole
                 return;
             }
 
-            if (listening)
-            {
-                foreach (var sensor in sensors)
-                {
-                    sensor.DataReportChanged -= OnDataReportChanged;
-                }
-            }
+            StopListeningCore();
 
             disposed = true;
         }
 
         private void OnDataReportChanged(Sensor sensor, EventArgs args)
         {
-            var ambientLightSensor = sensor as AmbientLightSensor;
-            if (ambientLightSensor == null)
+            if (sensor is not AmbientLightSensor ambientLightSensor)
             {
                 return;
             }
 
-            var handler = ReadingChanged;
-            if (handler != null)
-            {
-                handler(this, new AmbientLightReadingChangedEventArgs(ReadSensor(ambientLightSensor, refresh: false)));
-            }
+            ReadingChanged?.Invoke(ReadSensor(ambientLightSensor, refresh: false));
         }
 
         private static AmbientLightReading ReadSensor(AmbientLightSensor sensor, bool refresh)
@@ -126,6 +167,22 @@ namespace AmbientLightConsole
             return "Ambient light sensor";
         }
 
+        private void StopListeningCore()
+        {
+            if (!listening)
+            {
+                return;
+            }
+
+            foreach (var sensor in sensors)
+            {
+                sensor.DataReportChanged -= OnDataReportChanged;
+                sensor.AutoUpdateDataReport = false;
+            }
+
+            listening = false;
+        }
+
         private void ThrowIfDisposed()
         {
             if (disposed)
@@ -135,40 +192,10 @@ namespace AmbientLightConsole
         }
     }
 
-    internal sealed class AmbientLightReading
-    {
-        public AmbientLightReading(
-            Guid? sensorId,
-            string sensorName,
-            float? lux,
-            DateTime timestamp,
-            SensorState state)
-        {
-            SensorId = sensorId;
-            SensorName = sensorName;
-            Lux = lux;
-            Timestamp = timestamp;
-            State = state;
-        }
-
-        public Guid? SensorId { get; private set; }
-
-        public string SensorName { get; private set; }
-
-        public float? Lux { get; private set; }
-
-        public DateTime Timestamp { get; private set; }
-
-        public SensorState State { get; private set; }
-    }
-
-    internal sealed class AmbientLightReadingChangedEventArgs : EventArgs
-    {
-        public AmbientLightReadingChangedEventArgs(AmbientLightReading reading)
-        {
-            Reading = reading;
-        }
-
-        public AmbientLightReading Reading { get; private set; }
-    }
+    internal sealed record AmbientLightReading(
+        Guid? SensorId,
+        string SensorName,
+        float? Lux,
+        DateTime Timestamp,
+        SensorState State);
 }
